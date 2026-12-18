@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karaoke Player</title>
+<style>
+  :root{--bg:#0d0b1a;--panel:#17142b;--panel2:#211d3d;--line:#332d5c;--text:#f1eefe;--muted:#9c95c4;--accent:#ff3d8b;--accent2:#29d9ff;--ok:#43e08a;--led:#ffb627}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(ellipse at top,#241c4d,var(--bg) 60%);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans TC",sans-serif;min-height:100vh}
+  header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line)}
+  header h1{margin:0;font-size:22px;letter-spacing:.5px}
+  header h1 span{color:var(--accent);text-shadow:0 0 12px var(--accent)}
+  .now{margin-left:auto;font-size:13px;color:var(--muted);text-align:right}
+  .now b{color:var(--accent2)}
+  main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding:16px 20px;max-width:1500px;margin:auto}
+  @media(max-width:900px){main{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .stage{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
+  #player,#player iframe{position:absolute;inset:0;width:100%;height:100%}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:linear-gradient(135deg,#1a1035,#05040c);padding:20px;z-index:2}
+  .overlay.hidden{display:none}
+  .overlay .big{font-size:clamp(28px,5vw,56px);font-weight:800;color:var(--accent);text-shadow:0 0 24px var(--accent)}
+  .overlay .sub{color:var(--muted);margin-top:8px}
+  .overlay .score{font-size:clamp(60px,12vw,140px);font-weight:900;color:var(--led);text-shadow:0 0 30px var(--led);font-variant-numeric:tabular-nums}
+  .toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);border:1px solid var(--line);padding:6px 14px;border-radius:999px;font-size:14px;z-index:3;opacity:0;transition:opacity .25s;pointer-events:none}
+  .toast.show{opacity:1}
+  .controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;cursor:pointer;transition:background .15s,transform .05s}
+  button:hover{background:#2c2652}
+  button:active{transform:scale(.97)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  button.cyan{background:#0e4a5a;border-color:var(--accent2)}
+  button.danger{color:#ff8a8a}
+  .meter{font-size:13px;color:var(--muted);padding:0 6px;font-variant-numeric:tabular-nums}
+  .progress{flex:1 1 100%;height:6px;background:var(--panel2);border-radius:6px;cursor:pointer;margin-top:4px}
+  .progress div{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:6px}
+  .times{display:flex;justify-content:space-between;width:100%;font-size:12px;color:var(--muted)}
+  /* remote */
+  .led{background:#0a0812;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:34px;letter-spacing:6px;color:var(--led);text-shadow:0 0 10px var(--led);text-align:center}
+  .ledinfo{min-height:20px;font-size:13px;text-align:center;color:var(--muted);margin:6px 0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .pad button{font-size:20px;padding:12px 0}
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  h2{font-size:14px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin:0 0 10px}
+  .side{display:flex;flex-direction:column;gap:16px}
+  ol.queue{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto}
+  ol.queue li{display:flex;gap:8px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line)}
+  ol.queue li .n{color:var(--led);font-family:ui-monospace,monospace;font-size:12px}
+  ol.queue li .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  ol.queue li button{padding:3px 8px;font-size:12px}
+  .empty{color:var(--muted);font-size:13px;padding:6px 0}
+  /* book */
+  .bookhead{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+  .bookhead h2{margin:0}
+  input{background:#0a0812;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;width:100%}
+  input:focus{outline:2px solid var(--accent2);border-color:transparent}
+  .bookhead input{flex:1;min-width:180px}
+  table{width:100%;border-collapse:collapse}
+  td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+  th{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:1px}
+  td.no{font-family:ui-monospace,monospace;color:var(--led);width:80px}
+  td.artist{color:var(--muted)}
+  td.act{text-align:right;white-space:nowrap}
+  td.act button{padding:4px 9px;font-size:12px}
+  tr:hover td{background:#1d1938}
+  .tag{font-size:10px;background:#3a1f4f;color:#ffb3d6;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:middle}
+  .bookwrap{max-height:460px;overflow:auto}
+  form.add{display:grid;gap:8px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .hint{font-size:12px;color:var(--muted)}
+  .err{color:#ff8a8a;font-size:13px;min-height:18px}
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+  kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:11px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎤 <span>Karaoke</span> Player</h1>
+  <div class="now" id="nowLabel">No song playing</div>
+</header>
+
+<main>
+  <section>
+    <div class="card">
+      <div class="stage">
+        <div id="player"></div>
+        <div class="overlay" id="overlay">
+          <div class="big">Enter a song number</div>
+          <div class="sub">Use the remote, or pick from the song book below</div>
+        </div>
+        <div class="toast" id="toast"></div>
+      </div>
+      <div class="controls">
+        <div class="progress" id="progress"><div id="bar"></div></div>
+        <div class="times"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
+        <button id="bPlay" class="primary" title="Play / Pause (Space)">▶︎ Play</button>
+        <button id="bStop" title="Stop">■ Stop</button>
+        <button id="bRestart" title="Restart song (R)">⟲ Restart</button>
+        <button id="bSkip" title="Skip to next (N)">⏭ Skip</button>
+        <button id="bVolDn" title="Volume down (-)">🔉</button>
+        <span class="meter" id="volLbl">Vol 80</span>
+        <button id="bVolUp" title="Volume up (+)">🔊</button>
+        <button id="bMute" title="Mute (M)">🔇 Mute</button>
+        <button id="bTempoDn" title="Slower">Tempo −</button>
+        <span class="meter" id="tempoLbl">1.00×</span>
+        <button id="bTempoUp" title="Faster">Tempo +</button>
+        <button id="bScore" title="Toggle score at end of song">🏆 Score: On</button>
+        <button id="bFull" title="Fullscreen (F)">⛶ Full</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="bookhead">
+        <h2>Song Book</h2>
+        <input id="search" placeholder="Search by number, title or artist…" autocomplete="off">
+      </div>
+      <div class="bookwrap">
+        <table>
+          <thead><tr><th>No.</th><th>Title</th><th>Artist</th><th></th></tr></thead>
+          <tbody id="book"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="card">
+      <h2>Remote</h2>
+      <div class="led" id="led">______</div>
+      <div class="ledinfo" id="ledInfo">&nbsp;</div>
+      <div class="pad" id="pad"></div>
+      <div class="actions">
+        <button class="primary" id="bReserve" title="Add to queue (Enter)">Reserve</button>
+        <button class="cyan" id="bPriority" title="Put next in queue">Priority</button>
+        <button id="bPlayNow">Play Now</button>
+        <button id="bClear" class="danger">Clear</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Queue <span id="qCount" class="hint"></span></h2>
+      <ol class="queue" id="queue"></ol>
+      <div class="row" style="margin-top:8px"><button id="bClearQ" class="danger">Clear queue</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Add your own song</h2>
+      <form class="add" id="addForm">
+        <input id="fUrl" placeholder="YouTube link (karaoke video)" required>
+        <input id="fTitle" placeholder="Song title" required>
+        <input id="fArtist" placeholder="Artist">
+        <div class="err" id="fErr"></div>
+        <button class="primary" type="submit">Add to song book</button>
+        <div class="hint">Your songs are numbered from 900001 and saved in this browser.</div>
+        <div class="row">
+          <button type="button" id="bExport">Export my songs</button>
+          <button type="button" id="bImport">Import</button>
+          <input type="file" id="fImport" accept="application/json" hidden>
+        </div>
+      </form>
+    </div>
+  </aside>
+</main>
+
+<footer>Keys: <kbd>0–9</kbd> enter number · <kbd>Enter</kbd> reserve · <kbd>Backspace</kbd> delete digit · <kbd>Space</kbd> play/pause · <kbd>N</kbd> skip · <kbd>R</kbd> restart · <kbd>+</kbd>/<kbd>−</kbd> volume · <kbd>M</kbd> mute · <kbd>F</kbd> fullscreen</footer>
+
+<script src="songs.js"></script>
+<script>
+(() => {
+  const LS_SONGS = "karaoke.userSongs", LS_QUEUE = "karaoke.queue", LS_PREFS = "karaoke.prefs";
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+    set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  };
+
+  let userSongs = store.get(LS_SONGS, []);
+  let queue = store.get(LS_QUEUE, []);           // array of song numbers
+  let prefs = Object.assign({ vol: 80, muted: false, score: true }, store.get(LS_PREFS, {}));
+  let scoring = false, current = null, entry = "", player = null, ready = false, tempo = 1, pendingStart = null;
+
+  const allSongs = () => [...(window.BUILTIN_SONGS || []), ...userSongs];
+  const findSong = no => allSongs().find(s => s.no === no);
+  const pad6 = n => String(n).padStart(6, "0");
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const fmt = t => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
+
+  function parseYouTubeId(url){
+    url = url.trim();
+    if (/^[\w-]{11}$/.test(url)) return url;
+    try {
+      const u = new URL(url);
+      const h = u.hostname.replace(/^www\.|^m\.|^music\./, "");
+      if (h === "youtu.be") return u.pathname.slice(1, 12);
+      if (h.endsWith("youtube.com") || h.endsWith("youtube-nocookie.com")) {
+        if (u.searchParams.get("v")) return u.searchParams.get("v").slice(0, 11);
+        const m = u.pathname.match(/\/(embed|shorts|live|v)\/([\w-]{11})/);
+        if (m) return m[2];
+      }
+    } catch {}
+    return null;
+  }
+
+  // ---------- toast / overlay ----------
+  let toastTimer;
+  function toast(msg){ const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200); }
+  function showOverlay(html){ $("overlay").innerHTML = html; $("overlay").classList.remove("hidden"); }
+  function hideOverlay(){ $("overlay").classList.add("hidden"); }
+  function idleOverlay(){
+    const next = queue.length ? findSong(queue[0]) : null;
+    showOverlay(next
+      ? `<div class="sub">Up next</div><div class="big">${esc(next.title)}</div><div class="sub">${esc(next.artist)} · press ▶︎ to start</div>`
+      : `<div class="big">Enter a song number</div><div class="sub">Use the remote, or pick from the song book below</div>`);
+  }
+
+  // ---------- song book ----------
+  function renderBook(){
+    const q = $("search").value.trim().toLowerCase();
+    const rows = allSongs().filter(s => !q || s.no.includes(q) || s.title.toLowerCase().includes(q) || (s.artist || "").toLowerCase().includes(q));
+    $("book").innerHTML = rows.length ? rows.map(s => `
+      <tr data-no="${s.no}">
+        <td class="no">${s.no}</td>
+        <td>${esc(s.title)}${s.user ? '<span class="tag">mine</span>' : ""}</td>
+        <td class="artist">${esc(s.artist)}</td>
+        <td class="act">
+          <button data-a="reserve">+ Queue</button>
+          <button data-a="play">▶︎</button>
+          ${s.user ? '<button data-a="del" class="danger" title="Delete">✕</button>' : ""}
+        </td>
+      </tr>`).join("") : `<tr><td colspan="4" class="empty">No songs match.</td></tr>`;
+  }
+  $("book").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const no = b.closest("tr").dataset.no;
+    if (b.dataset.a === "reserve") reserve(no);
+    if (b.dataset.a === "play") playNow(no);
+    if (b.dataset.a === "del") {
+      const s = findSong(no);
+      if (confirm(`Delete ${no} "${s.title}" from your songs?`)) {
+        userSongs = userSongs.filter(x => x.no !== no); store.set(LS_SONGS, userSongs);
+        queue = queue.filter(x => x !== no); saveQueue(); renderBook();
+      }
+    }
+  });
+  $("search").addEventListener("input", renderBook);
+
+  // ---------- queue ----------
+  function saveQueue(){ store.set(LS_QUEUE, queue); renderQueue(); }
+  function renderQueue(){
+    $("qCount").textContent = queue.length ? `(${queue.length})` : "";
+    $("queue").innerHTML = queue.length ? queue.map((no, i) => {
+      const s = findSong(no) || { title: "(missing)", artist: "" };
+      return `<li data-i="${i}"><span class="n">${no}</span><span class="t" title="${esc(s.title)} — ${esc(s.artist)}">${esc(s.title)} <span class="hint">· ${esc(s.artist)}</span></span>
+        <button data-a="up" title="Move up">↑</button><button data-a="rm" class="danger" title="Remove">✕</button></li>`;
+    }).join("") : `<div class="empty">Queue is empty. Reserve a song to start.</div>`;
+    if (!current && !scoring) idleOverlay();
+    setNowLabel();
+  }
+  $("queue").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const i = +b.closest("li").dataset.i;
+    if (b.dataset.a === "rm") queue.splice(i, 1);
+    if (b.dataset.a === "up" && i > 0) [queue[i - 1], queue[i]] = [queue[i], queue[i - 1]];
+    saveQueue();
+  });
+  $("bClearQ").onclick = () => { if (queue.length && confirm("Clear the whole queue?")) { queue = []; saveQueue(); } };
+
+  function reserve(no, priority = false){
+    const s = findSong(no); if (!s) { toast(`No song ${no}`); return false; }
+    priority ? queue.unshift(no) : queue.push(no); saveQueue();
+    toast(`${priority ? "Priority" : "Reserved"}: ${no} ${s.title}`);
+    if (!current && ready && queue.length === 1 && !priority) { /* wait for user to press play */ }
+    return true;
+  }
+  function playNow(no){ const s = findSong(no); if (!s) { toast(`No song ${no}`); return; } loadSong(s); }
+  function playNext(){
+    scoring = false;
+    if (!queue.length) { stop(); toast("Queue finished"); return; }
+    const no = queue.shift(); saveQueue();
+    const s = findSong(no); if (s) loadSong(s); else playNext();
+  }
+
+  // ---------- remote ----------
+  const keys = ["1","2","3","4","5","6","7","8","9","⌫","0","↵"];
+  $("pad").innerHTML = keys.map(k => `<button data-k="${k}">${k}</button>`).join("");
+  $("pad").addEventListener("click", e => { const k = e.target.closest("button")?.dataset.k; if (!k) return;
+    if (k === "⌫") backspace(); else if (k === "↵") commit("reserve"); else digit(k); });
+  function renderLed(){
+    $("led").textContent = (entry + "______").slice(0, 6);
+    const s = entry.length ? findSong(pad6(entry)) : null;
+    $("ledInfo").innerHTML = entry.length ? (s ? `${esc(s.title)} · ${esc(s.artist)}` : `<span style="color:#ff8a8a">No song ${pad6(entry)}</span>`) : "&nbsp;";
+  }
+  function digit(d){ if (entry.length >= 6) entry = ""; entry += d; renderLed(); }
+  function backspace(){ entry = entry.slice(0, -1); renderLed(); }
+  function clearEntry(){ entry = ""; renderLed(); }
+  function commit(mode){
+    if (!entry) { if (mode === "reserve" && !current && queue.length) playNext(); return; }
+    const no = pad6(entry);
+    if (mode === "play") playNow(no); else reserve(no, mode === "priority");
+    if (findSong(no)) clearEntry();
+  }
+  $("bReserve").onclick = () => commit("reserve");
+  $("bPriority").onclick = () => commit("priority");
+  $("bPlayNow").onclick = () => commit("play");
+  $("bClear").onclick = clearEntry;
+
+  // ---------- YouTube player ----------
+  window.onYouTubeIframeAPIReady = () => {
+    player = new YT.Player("player", {
+      width: "100%", height: "100%",
+      playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3, fs: 0, disablekb: 1 },
+      events: {
+        onReady: () => { ready = true; applyVolume(); if (pendingStart) { const s = pendingStart; pendingStart = null; loadSong(s); } },
+        onStateChange: e => {
+          if (e.data === YT.PlayerState.PLAYING) { hideOverlay(); $("bPlay").textContent = "❚❚ Pause"; }
+          else $("bPlay").textContent = "▶︎ Play";
+          if (e.data === YT.PlayerState.ENDED) songEnded();
+        },
+        onError: e => {
+          const s = current;
+          const why = (e.data === 101 || e.data === 150) ? "The owner doesn't allow this video to play outside YouTube." : "This video can't be played.";
+          showOverlay(`<div class="big">Can't play ${s ? s.no : ""}</div><div class="sub">${why}</div>
+            ${s ? `<div class="sub"><a style="color:var(--accent2)" href="https://www.youtube.com/watch?v=${s.yt}" target="_blank" rel="noopener">Open on YouTube</a> · skipping in 5s…</div>` : ""}`);
+          current = null; setNowLabel();
+          setTimeout(() => { if (!current) playNext(); }, 5000);
+        }
+      }
+    });
+  };
+  const tag = document.createElement("script"); tag.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(tag);
+
+  function loadSong(s){
+    if (!ready) { pendingStart = s; toast("Loading player…"); return; }
+    current = s; tempo = 1; $("tempoLbl").textContent = "1.00×";
+    setNowLabel();
+    showOverlay(`<div class="sub">${s.no}</div><div class="big">${esc(s.title)}</div><div class="sub">${esc(s.artist)}</div>`);
+    setTimeout(() => { if (current === s) player.loadVideoById(s.yt); }, 1800);
+  }
+  function setNowLabel(){
+    const next = queue.length ? findSong(queue[0]) : null;
+    $("nowLabel").innerHTML = (current ? `Now: <b>${current.no}</b> ${esc(current.title)} — ${esc(current.artist)}` : "No song playing")
+      + (next ? `<br>Next: ${next.no} ${esc(next.title)}` : "");
+  }
+  function stop(){ current = null; if (ready) player.stopVideo(); setNowLabel(); idleOverlay(); $("bPlay").textContent = "▶︎ Play"; }
+  function songEnded(){
+    const s = current; current = null;
+    if (prefs.score && s) {
+      const score = 70 + Math.floor(Math.random() * 31);
+      const msg = score >= 98 ? "Perfect! 🌟" : score >= 90 ? "Superstar!" : score >= 80 ? "Great singing!" : "Nice try!";
+      showOverlay(`<div class="sub">Your score</div><div class="score" id="scoreNum">0</div><div class="big" style="font-size:28px">${msg}</div>`);
+      let n = 0; const iv = setInterval(() => { n += 2; const el = $("scoreNum"); if (!el) return clearInterval(iv); el.textContent = Math.min(n, score); if (n >= score) clearInterval(iv); }, 25);
+      scoring = true;
+      setTimeout(() => { scoring = false; if (!current) playNext(); }, 5000);
+    } else playNext();
+  }
+
+  // ---------- controls ----------
+  $("bPlay").onclick = togglePlay;
+  function togglePlay(){
+    if (!ready) return;
+    if (!current) { playNext(); return; }
+    player.getPlayerState() === YT.PlayerState.PLAYING ? player.pauseVideo() : player.playVideo();
+  }
+  $("bStop").onclick = stop;
+  $("bRestart").onclick = () => { if (ready && current) { player.seekTo(0, true); player.playVideo(); toast("Restart"); } };
+  $("bSkip").onclick = () => { if (ready) { player.stopVideo(); current = null; playNext(); } };
+  function applyVolume(){
+    if (!ready) return; player.setVolume(prefs.vol); prefs.muted ? player.mute() : player.unMute();
+    $("volLbl").textContent = prefs.muted ? "Muted" : `Vol ${prefs.vol}`;
+    $("bMute").textContent = prefs.muted ? "🔈 Unmute" : "🔇 Mute";
+    store.set(LS_PREFS, prefs);
+  }
+  const vol = d => { prefs.vol = Math.max(0, Math.min(100, prefs.vol + d)); prefs.muted = false; applyVolume(); toast(`Volume ${prefs.vol}`); };
+  $("bVolUp").onclick = () => vol(10); $("bVolDn").onclick = () => vol(-10);
+  $("bMute").onclick = () => { prefs.muted = !prefs.muted; applyVolume(); };
+  const rates = [0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15, 1.2, 1.25];
+  function setTempo(d){
+    if (!ready || !current) return;
+    const i = Math.max(0, Math.min(rates.length - 1, rates.indexOf(tempo) + d)); tempo = rates[i];
+    player.setPlaybackRate(tempo); $("tempoLbl").textContent = tempo.toFixed(2) + "×"; toast(`Tempo ${tempo.toFixed(2)}×`);
+  }
+  $("bTempoUp").onclick = () => setTempo(1); $("bTempoDn").onclick = () => setTempo(-1);
+  function renderScoreBtn(){ $("bScore").textContent = `🏆 Score: ${prefs.score ? "On" : "Off"}`; }
+  $("bScore").onclick = () => { prefs.score = !prefs.score; store.set(LS_PREFS, prefs); renderScoreBtn(); };
+  $("bFull").onclick = toggleFull;
+  function toggleFull(){ const st = document.querySelector(".stage"); document.fullscreenElement ? document.exitFullscreen() : st.requestFullscreen?.(); }
+  $("progress").onclick = e => { if (!ready || !current) return; const r = e.currentTarget.getBoundingClientRect(); player.seekTo(player.getDuration() * (e.clientX - r.left) / r.width, true); };
+  setInterval(() => {
+    if (!ready || !current || !player.getDuration) return;
+    const c = player.getCurrentTime(), d = player.getDuration();
+    $("bar").style.width = d ? (c / d * 100) + "%" : "0"; $("tCur").textContent = fmt(c); $("tDur").textContent = fmt(d);
+  }, 500);
+
+  // ---------- add songs ----------
+  $("fUrl").addEventListener("change", () => {
+    // try to prefill title from oEmbed
+    const id = parseYouTubeId($("fUrl").value); if (!id || $("fTitle").value) return;
+    fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent("https://www.youtube.com/watch?v=" + id)}`)
+      .then(r => r.ok ? r.json() : null).then(j => {
+        if (!j || $("fTitle").value) return;
+        const t = j.title.replace(/\((karaoke|instrumental)[^)]*\)|\[[^\]]*karaoke[^\]]*\]|karaoke( version)?/ig, "").replace(/\s{2,}/g, " ").trim();
+        const parts = t.split(/\s+[-–]\s+/);
+        if (parts.length >= 2) { $("fArtist").value ||= parts[0]; $("fTitle").value = parts.slice(1).join(" - "); } else $("fTitle").value = t;
+      }).catch(() => {});
+  });
+  $("addForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const id = parseYouTubeId($("fUrl").value);
+    if (!id) { $("fErr").textContent = "That doesn't look like a YouTube video link."; return; }
+    const dup = allSongs().find(s => s.yt === id);
+    if (dup) { $("fErr").textContent = `Already in the book as ${dup.no}.`; return; }
+    const maxNo = userSongs.reduce((m, s) => Math.max(m, +s.no), 900000);
+    const s = { no: pad6(maxNo + 1), title: $("fTitle").value.trim(), artist: $("fArtist").value.trim() || "Unknown", yt: id, user: true };
+    userSongs.push(s); store.set(LS_SONGS, userSongs);
+    $("fErr").textContent = ""; e.target.reset(); renderBook();
+    toast(`Added as ${s.no}`); $("search").value = s.no; renderBook();
+  });
+  $("bExport").onclick = () => {
+    const blob = new Blob([JSON.stringify(userSongs, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "my-karaoke-songs.json"; a.click(); URL.revokeObjectURL(a.href);
+  };
+  $("bImport").onclick = () => $("fImport").click();
+  $("fImport").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const list = JSON.parse(await f.text()); let added = 0;
+      for (const x of list) {
+        const id = parseYouTubeId(x.yt || x.url || ""); if (!id || allSongs().some(s => s.yt === id)) continue;
+        const maxNo = userSongs.reduce((m, s) => Math.max(m, +s.no), 900000);
+        userSongs.push({ no: pad6(maxNo + 1), title: String(x.title || "Untitled"), artist: String(x.artist || "Unknown"), yt: id, user: true }); added++;
+      }
+      store.set(LS_SONGS, userSongs); renderBook(); toast(`Imported ${added} song(s)`);
+    } catch { toast("Couldn't read that file"); }
+    e.target.value = "";
+  };
+
+  // ---------- keyboard ----------
+  document.addEventListener("keydown", e => {
+    if (e.target.matches("input, textarea")) return;
+    if (/^[0-9]$/.test(e.key)) { digit(e.key); return; }
+    switch (e.key) {
+      case "Backspace": backspace(); break;
+      case "Enter": commit("reserve"); break;
+      case "Escape": clearEntry(); break;
+      case " ": e.preventDefault(); togglePlay(); break;
+      case "n": case "N": $("bSkip").click(); break;
+      case "r": case "R": $("bRestart").click(); break;
+      case "m": case "M": $("bMute").click(); break;
+      case "f": case "F": toggleFull(); break;
+      case "+": case "=": vol(10); break;
+      case "-": vol(-10); break;
+      default: return;
+    }
+  });
+
+  renderBook(); renderQueue(); renderLed(); renderScoreBtn(); setNowLabel();
+})();
+</script>
+</body>
+</html>
