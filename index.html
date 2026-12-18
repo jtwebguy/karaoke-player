@@ -23,7 +23,13 @@
   .overlay .big{font-size:clamp(28px,5vw,56px);font-weight:800;color:var(--accent);text-shadow:0 0 24px var(--accent)}
   .overlay .sub{color:var(--muted);margin-top:8px}
   .overlay .score{font-size:clamp(60px,12vw,140px);font-weight:900;color:var(--led);text-shadow:0 0 30px var(--led);font-variant-numeric:tabular-nums}
-  .toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);border:1px solid var(--line);padding:6px 14px;border-radius:999px;font-size:14px;z-index:3;opacity:0;transition:opacity .25s;pointer-events:none}
+  .qbar{position:absolute;top:10px;left:10px;right:10px;z-index:4;display:flex;flex-wrap:nowrap;overflow:hidden;gap:6px;align-items:center;pointer-events:none;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .qbar:empty{display:none}
+  .qbar .chip{background:rgba(5,4,12,.72);color:var(--led);border:1px solid rgba(255,182,39,.45);border-radius:7px;padding:2px 9px;font-size:clamp(11px,1.4vw,18px);white-space:nowrap;flex:none;letter-spacing:1px;text-shadow:0 0 8px var(--led)}
+  .qbar .lbl{color:#fff;border-color:rgba(255,255,255,.25);text-shadow:none;font-family:system-ui,sans-serif;letter-spacing:0}
+  .qbar .more{color:var(--muted);text-shadow:none}
+  .qbar .typing{margin-left:auto;color:var(--accent2);border-color:var(--accent2);text-shadow:0 0 8px var(--accent2)}
+  .toast{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);border:1px solid var(--line);padding:6px 14px;border-radius:999px;font-size:14px;z-index:3;opacity:0;transition:opacity .25s;pointer-events:none}
   .toast.show{opacity:1}
   .controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
   button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;cursor:pointer;transition:background .15s,transform .05s}
@@ -95,6 +101,7 @@
           <div class="big">Enter a song number</div>
           <div class="sub">Use the remote, or pick from the song book below</div>
         </div>
+        <div class="qbar" id="qbar"></div>
         <div class="toast" id="toast"></div>
       </div>
       <div class="controls">
@@ -286,7 +293,7 @@
         <button data-a="up" title="Move up">↑</button><button data-a="rm" class="danger" title="Remove">✕</button></li>`;
     }).join("") : `<div class="empty">Queue is empty. Reserve a song to start.</div>`;
     if (!current && !scoring) idleOverlay();
-    setNowLabel();
+    setNowLabel(); renderQbar();
   }
   $("queue").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
@@ -317,7 +324,15 @@
   $("pad").innerHTML = keys.map(k => `<button data-k="${k}">${k}</button>`).join("");
   $("pad").addEventListener("click", e => { const k = e.target.closest("button")?.dataset.k; if (!k) return;
     if (k === "⌫") backspace(); else if (k === "↵") commit("reserve"); else digit(k); });
+  function renderQbar(){
+    const max = 6, shown = queue.slice(0, max);
+    let h = shown.length ? `<span class="chip lbl">Next</span>` + shown.map(no => `<span class="chip">${no}</span>`).join("") : "";
+    if (queue.length > max) h += `<span class="chip more">+${queue.length - max}</span>`;
+    if (entry) h += `<span class="chip typing">${(entry + "______").slice(0, 6)}</span>`;
+    $("qbar").innerHTML = h;
+  }
   function renderLed(){
+    renderQbar();
     $("led").textContent = (entry + "______").slice(0, 6);
     const s = entry.length ? findSong(pad6(entry)) : null;
     $("ledInfo").innerHTML = entry.length ? (s ? `${esc(s.title)} · ${esc(s.artist)}` : `<span style="color:#ff8a8a">No song ${pad6(entry)}</span>`) : "&nbsp;";
