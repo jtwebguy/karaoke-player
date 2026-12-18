@@ -344,7 +344,9 @@
       events: {
         onReady: () => { ready = true; applyVolume(); if (pendingStart) { const s = pendingStart; pendingStart = null; loadSong(s); } },
         onStateChange: e => {
-          if (e.data === YT.PlayerState.PLAYING) { hideOverlay(); $("bPlay").textContent = "❚❚ Pause"; }
+          // Reveal the video for anything after loading (including ads), so YouTube's "Skip ad" button can be clicked
+          if (current && e.data !== YT.PlayerState.ENDED && e.data !== YT.PlayerState.CUED) hideOverlay();
+          if (e.data === YT.PlayerState.PLAYING) { $("bPlay").textContent = "❚❚ Pause"; }
           else $("bPlay").textContent = "▶︎ Play";
           if (e.data === YT.PlayerState.ENDED) songEnded();
         },
@@ -367,6 +369,7 @@
     setNowLabel();
     showOverlay(`<div class="sub">${s.no}</div><div class="big">${esc(s.title)}</div><div class="sub">${esc(s.artist)}</div>`);
     setTimeout(() => { if (current === s) player.loadVideoById(s.yt); }, 1800);
+    setTimeout(() => { if (current === s) hideOverlay(); }, 3500);
   }
   function setNowLabel(){
     const next = queue.length ? findSong(queue[0]) : null;
