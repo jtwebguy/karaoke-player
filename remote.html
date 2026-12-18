@@ -195,13 +195,20 @@
     const c = conn = peer.connect("kp-" + code, { reliable: true });
     const timeout = setTimeout(() => { if (c === conn && !c.open) { c.close(); if (state) retryLater(); else { setDot("", "Not connected"); showPair("Couldn't reach the player. Is it open, with 📱 Remote turned on?"); } } }, 12000);
     c.on("open", () => {
-      clearTimeout(timeout); store.set(LS, code); setDot("on", "Connected"); showApp(); buzz();
+      clearTimeout(timeout); lastHeard = Date.now(); store.set(LS, code); setDot("on", "Connected"); showApp(); buzz();
       history.replaceState(null, "", location.pathname + "?code=" + code);
     });
     c.on("data", onData);
     c.on("close", () => { if (c !== conn) return; if (wantConnected) { setDot("wait", "Reconnecting…"); retryLater(); } });
     c.on("error", () => {});
   }
+  // Heartbeat: tell the player we're here, and reconnect if it stops answering
+  let lastHeard = 0;
+  setInterval(() => {
+    if (!conn || !conn.open) return;
+    try { conn.send({ type: "ping" }); } catch {}
+    if (lastHeard && Date.now() - lastHeard > 16000 && wantConnected) { lastHeard = 0; setDot("wait", "Reconnecting…"); try { conn.close(); } catch {} conn = null; connect(code); }
+  }, 5000);
   function send(m){
     if (conn && conn.open) { conn.send(m); buzz(); return true; }
     toast("Not connected"); return false;
@@ -216,6 +223,7 @@
 
   // ---------- incoming ----------
   function onData(d){
+    lastHeard = Date.now();
     if (!d || typeof d !== "object") return;
     if (d.type === "songs" && Array.isArray(d.songs)) { songs = d.songs; renderSongs(); renderLed(); }
     if (d.type === "state") { state = d; entry = d.entry || ""; renderState(); }
