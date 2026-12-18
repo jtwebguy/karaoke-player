@@ -66,6 +66,12 @@
   tr:hover td{background:#1d1938}
   .tag{font-size:10px;background:#3a1f4f;color:#ffb3d6;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:middle}
   .bookwrap{max-height:460px;overflow:auto}
+  .tabs{display:flex;gap:4px;background:#0a0812;border:1px solid var(--line);border-radius:10px;padding:3px}
+  .tabs button{padding:6px 10px;font-size:13px;border:0;background:transparent;color:var(--muted)}
+  .tabs button.on{background:var(--panel2);color:var(--text)}
+  .count{font-size:12px;color:var(--muted)}
+  tr.flash td{animation:flash 2.5s ease-out}
+  @keyframes flash{0%,40%{background:#5a1f45}100%{background:transparent}}
   form.add{display:grid;gap:8px}
   .row{display:flex;gap:8px;flex-wrap:wrap}
   .hint{font-size:12px;color:var(--muted)}
@@ -112,8 +118,15 @@
 
     <div class="card" style="margin-top:16px">
       <div class="bookhead">
-        <h2>Song Book</h2>
+        <h2 id="bookTitle">Song Book</h2>
+        <div class="tabs" id="bookTabs">
+          <button data-f="all" class="on">All songs</button>
+          <button data-f="builtin">Built-in</button>
+          <button data-f="mine">My songs</button>
+        </div>
         <input id="search" placeholder="Search by number, title or artist…" autocomplete="off">
+        <button id="bClearSearch" title="Clear search">✕</button>
+        <span class="count" id="bookCount"></span>
       </div>
       <div class="bookwrap">
         <table>
@@ -154,6 +167,10 @@
         <button class="primary" type="submit">Add to song book</button>
         <div class="hint">Your songs are numbered from 900001 and saved in this browser.</div>
         <div class="row">
+          <button type="button" id="bOpenBook">📖 Song book</button>
+          <button type="button" id="bOpenMine">⭐ My songs <span id="mineCount" class="hint"></span></button>
+        </div>
+        <div class="row">
           <button type="button" id="bExport">Export my songs</button>
           <button type="button" id="bImport">Import</button>
           <input type="file" id="fImport" accept="application/json" hidden>
@@ -165,7 +182,7 @@
 
 <footer>Keys: <kbd>0–9</kbd> enter number · <kbd>Enter</kbd> reserve · <kbd>Backspace</kbd> delete digit · <kbd>Space</kbd> play/pause · <kbd>N</kbd> skip · <kbd>R</kbd> restart · <kbd>+</kbd>/<kbd>−</kbd> volume · <kbd>M</kbd> mute · <kbd>F</kbd> fullscreen</footer>
 
-<script src="songs.js"></script>
+<script src="songs.js?v=2"></script>
 <script>
 (() => {
   const LS_SONGS = "karaoke.userSongs", LS_QUEUE = "karaoke.queue", LS_PREFS = "karaoke.prefs";
@@ -178,7 +195,7 @@
   let userSongs = store.get(LS_SONGS, []);
   let queue = store.get(LS_QUEUE, []);           // array of song numbers
   let prefs = Object.assign({ vol: 80, muted: false, score: true }, store.get(LS_PREFS, {}));
-  let scoring = false, current = null, entry = "", player = null, ready = false, tempo = 1, pendingStart = null;
+  let bookFilter = "all", scoring = false, current = null, entry = "", player = null, ready = false, tempo = 1, pendingStart = null;
 
   const allSongs = () => [...(window.BUILTIN_SONGS || []), ...userSongs];
   const findSong = no => allSongs().find(s => s.no === no);
@@ -217,7 +234,8 @@
   // ---------- song book ----------
   function renderBook(){
     const q = $("search").value.trim().toLowerCase();
-    const rows = allSongs().filter(s => !q || s.no.includes(q) || s.title.toLowerCase().includes(q) || (s.artist || "").toLowerCase().includes(q));
+    const pool = bookFilter === "mine" ? userSongs : bookFilter === "builtin" ? (window.BUILTIN_SONGS || []) : allSongs();
+    const rows = pool.filter(s => !q || s.no.includes(q) || s.title.toLowerCase().includes(q) || (s.artist || "").toLowerCase().includes(q));
     $("book").innerHTML = rows.length ? rows.map(s => `
       <tr data-no="${s.no}">
         <td class="no">${s.no}</td>
@@ -228,8 +246,21 @@
           <button data-a="play">▶︎</button>
           ${s.user ? '<button data-a="del" class="danger" title="Delete">✕</button>' : ""}
         </td>
-      </tr>`).join("") : `<tr><td colspan="4" class="empty">No songs match.</td></tr>`;
+      </tr>`).join("") : `<tr><td colspan="4" class="empty">${bookFilter === "mine" && !userSongs.length ? "You haven't added any songs yet. Paste a YouTube link in “Add your own song”." : "No songs match."}</td></tr>`;
+    $("bookCount").textContent = `${rows.length} of ${pool.length}`;
+    $("mineCount").textContent = userSongs.length ? `(${userSongs.length})` : "";
+    document.querySelectorAll("#bookTabs button").forEach(b => b.classList.toggle("on", b.dataset.f === bookFilter));
   }
+  function openBook(filter, highlightNo){
+    bookFilter = filter; $("search").value = ""; renderBook();
+    $("bookTitle").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (highlightNo) {
+      const tr = document.querySelector(`#book tr[data-no="${highlightNo}"]`);
+      if (tr) { tr.classList.add("flash"); tr.scrollIntoView({ block: "nearest" }); }
+    }
+  }
+  $("bookTabs").addEventListener("click", e => { const f = e.target.closest("button")?.dataset.f; if (f) { bookFilter = f; renderBook(); } });
+  $("bClearSearch").onclick = () => { $("search").value = ""; renderBook(); };
   $("book").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
     const no = b.closest("tr").dataset.no;
@@ -413,8 +444,8 @@
     const maxNo = userSongs.reduce((m, s) => Math.max(m, +s.no), 900000);
     const s = { no: pad6(maxNo + 1), title: $("fTitle").value.trim(), artist: $("fArtist").value.trim() || "Unknown", yt: id, user: true };
     userSongs.push(s); store.set(LS_SONGS, userSongs);
-    $("fErr").textContent = ""; e.target.reset(); renderBook();
-    toast(`Added as ${s.no}`); $("search").value = s.no; renderBook();
+    $("fErr").textContent = ""; e.target.reset();
+    toast(`Added as ${s.no}`); openBook("all", s.no);
   });
   $("bExport").onclick = () => {
     const blob = new Blob([JSON.stringify(userSongs, null, 2)], { type: "application/json" });
@@ -430,10 +461,13 @@
         const maxNo = userSongs.reduce((m, s) => Math.max(m, +s.no), 900000);
         userSongs.push({ no: pad6(maxNo + 1), title: String(x.title || "Untitled"), artist: String(x.artist || "Unknown"), yt: id, user: true }); added++;
       }
-      store.set(LS_SONGS, userSongs); renderBook(); toast(`Imported ${added} song(s)`);
+      store.set(LS_SONGS, userSongs); toast(`Imported ${added} song(s)`); openBook("mine");
     } catch { toast("Couldn't read that file"); }
     e.target.value = "";
   };
+
+  $("bOpenBook").onclick = () => openBook("all");
+  $("bOpenMine").onclick = () => openBook("mine");
 
   // ---------- keyboard ----------
   document.addEventListener("keydown", e => {
