@@ -83,6 +83,17 @@
   .hint{font-size:12px;color:var(--muted)}
   .err{color:#ff8a8a;font-size:13px;min-height:18px}
   footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+  .modal{position:fixed;inset:0;z-index:50;background:rgba(5,4,12,.78);display:none;align-items:center;justify-content:center;padding:16px}
+  .modal.open{display:flex}
+  .modal .box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;max-width:380px;width:100%;text-align:center}
+  .modal h3{margin:0 0 6px;font-size:18px}
+  .pcode{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:44px;letter-spacing:8px;color:var(--led);text-shadow:0 0 14px var(--led);margin:8px 0}
+  #qr{display:inline-block;background:#fff;padding:10px;border-radius:10px;margin:8px 0}
+  #qr img,#qr canvas{display:block}
+  .rstat{font-size:13px;color:var(--muted);margin:6px 0 12px}
+  .rstat b{color:var(--ok)}
+  .modal .row{justify-content:center}
+  .rlink{font-size:12px;word-break:break-all;color:var(--accent2)}
   kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:11px}
 </style>
 </head>
@@ -120,6 +131,7 @@
         <button id="bTempoUp" title="Faster">Tempo +</button>
         <button id="bScore" title="Toggle score at end of song">🏆 Score: On</button>
         <button id="bFull" title="Fullscreen (F)">⛶ Full</button>
+        <button id="bRemote" class="cyan" title="Control from your phone">📱 Remote <span id="rCount"></span></button>
       </div>
     </div>
 
@@ -189,7 +201,23 @@
 
 <footer>Keys: <kbd>0–9</kbd> enter number · <kbd>Enter</kbd> reserve · <kbd>Backspace</kbd> delete digit · <kbd>Space</kbd> play/pause · <kbd>N</kbd> skip · <kbd>R</kbd> restart · <kbd>+</kbd>/<kbd>−</kbd> volume · <kbd>M</kbd> mute · <kbd>F</kbd> fullscreen</footer>
 
-<script src="songs.js?v=2"></script>
+<div class="modal" id="remoteModal">
+  <div class="box">
+    <h3>📱 Phone remote</h3>
+    <div class="hint">Scan the QR code, or open the link on your phone and enter this code:</div>
+    <div class="pcode" id="pCode">······</div>
+    <div id="qr"></div>
+    <div><a class="rlink" id="rLink" target="_blank" rel="noopener"></a></div>
+    <div class="rstat" id="rStat">Starting…</div>
+    <div class="row">
+      <button id="bNewCode" title="Disconnect all phones and make a new code">New code</button>
+      <button id="bCloseRemote" class="primary">Done</button>
+    </div>
+  </div>
+</div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="songs.js?v=3"></script>
 <script>
 (() => {
   const LS_SONGS = "karaoke.userSongs", LS_QUEUE = "karaoke.queue", LS_PREFS = "karaoke.prefs";
@@ -257,6 +285,7 @@
     $("bookCount").textContent = `${rows.length} of ${pool.length}`;
     $("mineCount").textContent = userSongs.length ? `(${userSongs.length})` : "";
     document.querySelectorAll("#bookTabs button").forEach(b => b.classList.toggle("on", b.dataset.f === bookFilter));
+    remoteSongs();
   }
   function openBook(filter, highlightNo){
     bookFilter = filter; $("search").value = ""; renderBook();
@@ -330,6 +359,7 @@
     if (queue.length > max) h += `<span class="chip more">+${queue.length - max}</span>`;
     if (entry) h += `<span class="chip typing">${(entry + "______").slice(0, 6)}</span>`;
     $("qbar").innerHTML = h;
+    remoteSync();
   }
   function renderLed(){
     renderQbar();
@@ -364,6 +394,7 @@
           if (e.data === YT.PlayerState.PLAYING) { $("bPlay").textContent = "❚❚ Pause"; }
           else $("bPlay").textContent = "▶︎ Play";
           if (e.data === YT.PlayerState.ENDED) songEnded();
+          remoteSync();
         },
         onError: e => {
           const s = current;
@@ -390,6 +421,7 @@
     const next = queue.length ? findSong(queue[0]) : null;
     $("nowLabel").innerHTML = (current ? `Now: <b>${current.no}</b> ${esc(current.title)} — ${esc(current.artist)}` : "No song playing")
       + (next ? `<br>Next: ${next.no} ${esc(next.title)}` : "");
+    remoteSync();
   }
   function stop(){ current = null; if (ready) player.stopVideo(); setNowLabel(); idleOverlay(); $("bPlay").textContent = "▶︎ Play"; }
   function songEnded(){
@@ -419,6 +451,7 @@
     $("volLbl").textContent = prefs.muted ? "Muted" : `Vol ${prefs.vol}`;
     $("bMute").textContent = prefs.muted ? "🔈 Unmute" : "🔇 Mute";
     store.set(LS_PREFS, prefs);
+    remoteSync();
   }
   const vol = d => { prefs.vol = Math.max(0, Math.min(100, prefs.vol + d)); prefs.muted = false; applyVolume(); toast(`Volume ${prefs.vol}`); };
   $("bVolUp").onclick = () => vol(10); $("bVolDn").onclick = () => vol(-10);
@@ -428,6 +461,7 @@
     if (!ready || !current) return;
     const i = Math.max(0, Math.min(rates.length - 1, rates.indexOf(tempo) + d)); tempo = rates[i];
     player.setPlaybackRate(tempo); $("tempoLbl").textContent = tempo.toFixed(2) + "×"; toast(`Tempo ${tempo.toFixed(2)}×`);
+    remoteSync();
   }
   $("bTempoUp").onclick = () => setTempo(1); $("bTempoDn").onclick = () => setTempo(-1);
   function renderScoreBtn(){ $("bScore").textContent = `🏆 Score: ${prefs.score ? "On" : "Off"}`; }
@@ -487,9 +521,101 @@
   $("bOpenBook").onclick = () => openBook("all");
   $("bOpenMine").onclick = () => openBook("mine");
 
+  // ---------- phone remote (WebRTC via PeerJS; no server of our own) ----------
+  const LS_CODE = "karaoke.remoteCode";
+  let peer = null, remoteCode = null, retries = 0, syncTimer = null, songsKey = "";
+  const conns = new Set();
+  const newCode = () => String(Math.floor(100000 + Math.random() * 900000));
+  const remoteUrl = () => new URL("remote.html?code=" + remoteCode, location.href).href;
+  function setRStat(html){ $("rStat").innerHTML = html; }
+  function updateRCount(){
+    $("rCount").textContent = conns.size ? `(${conns.size})` : "";
+    if (peer && peer.open) setRStat(conns.size ? `<b>● ${conns.size} phone${conns.size > 1 ? "s" : ""} connected</b>` : "Waiting for a phone…");
+  }
+  function showPairing(){
+    $("pCode").textContent = remoteCode || "······";
+    const url = remoteCode ? remoteUrl() : "";
+    $("rLink").textContent = url; $("rLink").href = url || "#";
+    $("qr").innerHTML = "";
+    if (url && window.QRCode) new QRCode($("qr"), { text: url, width: 180, height: 180, correctLevel: QRCode.CorrectLevel.M });
+    $("qr").style.display = url && window.QRCode ? "" : "none";
+  }
+  function startRemote(fresh){
+    if (!window.Peer) { setRStat("Couldn't load the remote library. Check your internet connection and reload."); return; }
+    if (peer) { try { peer.destroy(); } catch {} peer = null; conns.clear(); updateRCount(); }
+    remoteCode = (!fresh && store.get(LS_CODE, null)) || newCode();
+    showPairing(); setRStat("Starting…");
+    const p = peer = new Peer("kp-" + remoteCode, { debug: 0 });
+    p.on("open", () => { retries = 0; store.set(LS_CODE, remoteCode); updateRCount(); });
+    p.on("error", err => {
+      if (p !== peer) return;
+      if (err.type === "unavailable-id") {
+        // the code may still be held for a few seconds after a reload; try again, then pick a new one
+        if (retries++ < 3) { setRStat("Reconnecting…"); setTimeout(() => p === peer && startRemote(false), 3000); }
+        else { retries = 0; startRemote(true); }
+      } else if (err.type === "network" || err.type === "server-error" || err.type === "socket-error") {
+        setRStat("Connection problem. Retrying…"); setTimeout(() => p === peer && startRemote(false), 5000);
+      }
+    });
+    p.on("disconnected", () => { if (p === peer && !p.destroyed) { try { p.reconnect(); } catch {} } });
+    p.on("connection", c => {
+      c.on("open", () => { conns.add(c); updateRCount(); toast("📱 Phone connected"); sendSongs(c); c.send(stateMsg()); });
+      c.on("data", d => { try { handleRemote(d); } catch (e) { console.warn(e); } });
+      c.on("close", () => { conns.delete(c); updateRCount(); });
+      c.on("error", () => { conns.delete(c); updateRCount(); });
+    });
+  }
+  function stateMsg(){
+    const info = no => { const s = findSong(no); return s ? { no, title: s.title, artist: s.artist } : { no, title: "(missing)", artist: "" }; };
+    let playing = false;
+    try { playing = ready && !!current && player.getPlayerState() === YT.PlayerState.PLAYING; } catch {}
+    return { type: "state", queue: queue.map(info), current: current ? info(current.no) : null, entry,
+             playing, vol: prefs.vol, muted: prefs.muted, tempo, score: prefs.score };
+  }
+  function remoteSync(){
+    if (!conns.size) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => { const m = stateMsg(); conns.forEach(c => { try { c.send(m); } catch {} }); }, 40);
+  }
+  function sendSongs(c){
+    const m = { type: "songs", songs: allSongs().map(s => ({ no: s.no, title: s.title, artist: s.artist, mine: !!s.user })) };
+    (c ? [c] : [...conns]).forEach(x => { try { x.send(m); } catch {} });
+  }
+  function remoteSongs(){
+    const k = allSongs().length + ":" + userSongs.map(s => s.no).join(",");
+    if (k !== songsKey) { songsKey = k; if (conns.size) sendSongs(); }
+  }
+  function handleRemote(d){
+    if (!d || typeof d !== "object") return;
+    const no = typeof d.no === "string" && /^\d{6}$/.test(d.no) ? d.no : null;
+    switch (d.type) {
+      case "digit": if (/^[0-9]$/.test(String(d.d))) digit(String(d.d)); break;
+      case "back": backspace(); break;
+      case "clear": clearEntry(); break;
+      case "commit": if (["reserve", "priority", "play"].includes(d.mode)) commit(d.mode); break;
+      case "reserve": if (no) reserve(no, !!d.priority); break;
+      case "play": if (no) playNow(no); break;
+      case "qrm": if (Number.isInteger(d.i) && queue[d.i]) { queue.splice(d.i, 1); saveQueue(); } break;
+      case "qup": if (Number.isInteger(d.i) && d.i > 0 && queue[d.i]) { [queue[d.i - 1], queue[d.i]] = [queue[d.i], queue[d.i - 1]]; saveQueue(); } break;
+      case "cmd": ({
+        toggle: togglePlay, stop, restart: () => $("bRestart").click(), skip: () => $("bSkip").click(),
+        volup: () => vol(10), voldn: () => vol(-10), mute: () => $("bMute").click(),
+        tempoup: () => setTempo(1), tempodn: () => setTempo(-1),
+        score: () => $("bScore").click()
+      })[d.cmd]?.(); remoteSync(); break;
+    }
+  }
+  $("bRemote").onclick = () => { $("remoteModal").classList.add("open"); if (!peer) startRemote(false); else { showPairing(); updateRCount(); } };
+  $("bCloseRemote").onclick = () => $("remoteModal").classList.remove("open");
+  $("remoteModal").onclick = e => { if (e.target.id === "remoteModal") $("remoteModal").classList.remove("open"); };
+  $("bNewCode").onclick = () => { conns.forEach(c => { try { c.send({ type: "bye" }); c.close(); } catch {} }); startRemote(true); };
+  // If this browser was paired before, start listening right away so phones can reconnect after a reload
+  if (store.get(LS_CODE, null)) setTimeout(() => startRemote(false), 500);
+
   // ---------- keyboard ----------
   document.addEventListener("keydown", e => {
     if (e.target.matches("input, textarea")) return;
+    if ($("remoteModal").classList.contains("open")) { if (e.key === "Escape") $("bCloseRemote").click(); return; }
     if (/^[0-9]$/.test(e.key)) { digit(e.key); return; }
     switch (e.key) {
       case "Backspace": backspace(); break;
