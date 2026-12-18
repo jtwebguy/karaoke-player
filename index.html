@@ -559,12 +559,18 @@
     });
     p.on("disconnected", () => { if (p === peer && !p.destroyed) { try { p.reconnect(); } catch {} } });
     p.on("connection", c => {
-      c.on("open", () => { conns.add(c); updateRCount(); toast("📱 Phone connected"); sendSongs(c); c.send(stateMsg()); });
-      c.on("data", d => { try { handleRemote(d); } catch (e) { console.warn(e); } });
+      c.on("open", () => { c._seen = Date.now(); conns.add(c); updateRCount(); toast("📱 Phone connected"); sendSongs(c); c.send(stateMsg()); });
+      c.on("data", d => { c._seen = Date.now(); if (d && d.type === "ping") { try { c.send({ type: "pong" }); } catch {} return; } try { handleRemote(d); } catch (e) { console.warn(e); } });
       c.on("close", () => { conns.delete(c); updateRCount(); });
       c.on("error", () => { conns.delete(c); updateRCount(); });
     });
   }
+  // Drop phones that stopped checking in (closing a tab or locking a phone doesn't always report a disconnect)
+  setInterval(() => {
+    let changed = false;
+    conns.forEach(c => { if (Date.now() - (c._seen || 0) > 16000) { conns.delete(c); try { c.close(); } catch {} changed = true; } });
+    if (changed) updateRCount();
+  }, 4000);
   function stateMsg(){
     const info = no => { const s = findSong(no); return s ? { no, title: s.title, artist: s.artist } : { no, title: "(missing)", artist: "" }; };
     let playing = false;
