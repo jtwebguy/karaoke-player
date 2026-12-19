@@ -822,13 +822,33 @@
     else if (e.key === "ArrowLeft") tourGo(tourStep - 1);
   });
   $("bHelp").onclick = startTour;
-  if (!store.get(LS_TOUR, false)) setTimeout(() => { if (!$("remoteModal").classList.contains("open")) startTour(); }, 900);
+  const maybeStartTour = () => { if (!store.get(LS_TOUR, false) && !$("remoteModal").classList.contains("open") && !$("migrate")) startTour(); };
+
+  // ---------- "moved to Netlify" notice (only on the old GitHub Pages address) ----------
+  const NEW_HOME = "https://karyokee.netlify.app/";
+  function showMigrate(){
+    const m = document.createElement("div");
+    m.className = "modal open"; m.id = "migrate";
+    m.innerHTML = `<div class="box" role="alertdialog" aria-labelledby="migrateMsg">
+        <h3 id="migrateMsg">App migrated to Netlify, Continue?</h3>
+        <div class="hint" style="margin-bottom:14px">karyokee.netlify.app</div>
+        <div class="row"><button id="migrateNo">No</button><button id="migrateYes" class="primary">Yes</button></div>
+      </div>`;
+    document.body.appendChild(m);
+    const close = () => { m.remove(); maybeStartTour(); };
+    $("migrateYes").onclick = () => { location.href = NEW_HOME; };
+    $("migrateNo").onclick = close;
+    m.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+    $("migrateYes").focus();
+  }
+  if (location.hostname.endsWith("github.io")) showMigrate();
+  setTimeout(maybeStartTour, 900);
 
   // ---------- keyboard ----------
   document.addEventListener("keydown", e => {
     if (e.target.matches("input, textarea")) return;
     if ($("remoteModal").classList.contains("open")) { if (e.key === "Escape") $("bCloseRemote").click(); return; }
-    if (tourOpen) return;
+    if (tourOpen || $("migrate")) return;
     if (/^[0-9]$/.test(e.key)) { digit(e.key); return; }
     switch (e.key) {
       case "Backspace": backspace(); break;
