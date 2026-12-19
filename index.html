@@ -44,6 +44,19 @@
   button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
   button.cyan{background:#0e4a5a;border-color:var(--accent2)}
   button.danger{color:#ff8a8a}
+  /* Color-coded player controls (below the video) */
+  .controls button{--c:#9c95c4;background:color-mix(in srgb,var(--c) 16%,var(--panel2));border-color:color-mix(in srgb,var(--c) 55%,transparent);color:color-mix(in srgb,var(--c) 70%,#fff)}
+  .controls button:hover{background:color-mix(in srgb,var(--c) 30%,var(--panel2))}
+  .controls #bPlay{--c:#ff3d8b;background:var(--accent);border-color:var(--accent);color:#fff}
+  .controls #bPlay:hover{background:#ff5c9f}
+  .controls #bStop{--c:#ff5a5a}
+  .controls #bRestart{--c:#ff9f43}
+  .controls #bSkip{--c:#b07cff}
+  .controls #bVolDn,.controls #bVolUp,.controls #bMute{--c:#4da3ff}
+  .controls #bTempoDn,.controls #bTempoUp{--c:#43e08a}
+  .controls #bScore{--c:#ffcc33}
+  .controls #bFull{--c:#c9c4e8}
+  .controls #bRemote{--c:#29d9ff}
   .meter{font-size:13px;color:var(--muted);padding:0 6px;font-variant-numeric:tabular-nums}
   .progress{flex:1 1 100%;height:6px;background:var(--panel2);border-radius:6px;cursor:pointer;margin-top:4px}
   .progress div{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:6px}
