@@ -110,6 +110,7 @@
   form.add{display:grid;gap:8px}
   .row{display:flex;gap:8px;flex-wrap:wrap}
   .hint{font-size:12px;color:var(--muted)}
+  .swapbtn{justify-self:start;padding:5px 10px;font-size:12px;color:var(--muted)}
   .err{color:#ff8a8a;font-size:13px;min-height:18px}
   footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   .modal{position:fixed;inset:0;z-index:50;background:rgba(5,4,12,.78);display:none;align-items:center;justify-content:center;padding:16px}
@@ -240,6 +241,7 @@
         <input id="fUrl" placeholder="YouTube link (karaoke video)" required>
         <input id="fTitle" placeholder="Song title" required>
         <input id="fArtist" placeholder="Artist">
+        <button type="button" id="bSwap" class="swapbtn" title="Swap the song title and artist">⇄ Swap title and artist</button>
         <div class="err" id="fErr"></div>
         <button class="primary" type="submit">Add to song book</button>
         <div class="hint">Your songs are numbered from 900001 and saved in this browser.</div>
@@ -540,11 +542,35 @@
     fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent("https://www.youtube.com/watch?v=" + id)}`)
       .then(r => r.ok ? r.json() : null).then(j => {
         if (!j || $("fTitle").value) return;
-        const t = j.title.replace(/\((karaoke|instrumental)[^)]*\)|\[[^\]]*karaoke[^\]]*\]|karaoke( version)?/ig, "").replace(/\s{2,}/g, " ").trim();
-        const parts = t.split(/\s+[-–]\s+/);
-        if (parts.length >= 2) { $("fArtist").value ||= parts[0]; $("fTitle").value = parts.slice(1).join(" - "); } else $("fTitle").value = t;
+        const [title, artist] = guessTitleArtist(j.title);
+        $("fTitle").value = title;
+        if (artist && !$("fArtist").value) $("fArtist").value = artist;
       }).catch(() => {});
   });
+  $("bSwap").onclick = () => { const t = $("fTitle").value; $("fTitle").value = $("fArtist").value; $("fArtist").value = t; };
+  // Most karaoke channels write "Song - Artist (Karaoke Version)", so that's the default.
+  // Flip to "Artist - Song" only when the left part is an artist already in the song book
+  // (or the right part is a known song title), or it looks like several artists (ft., &).
+  function guessTitleArtist(raw){
+    const norm = x => (x || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+    let t = raw
+      .replace(/[\(\[【「][^\)\]】」]*?(karaoke|instrumental|lyrics?|version|ktv|伴奏|minus one|no vocal|backing|hd|4k)[^\)\]】」]*?[\)\]】」]/ig, " ")
+      .replace(/\b(karaoke|instrumental|with lyrics|lyrics|ktv|minus one)(\s+version)?\b/ig, " ")
+      .replace(/\|.*$/, "").replace(/伴奏版|伴奏|卡拉OK/gi, " ")
+      .replace(/\s{2,}/g, " ").trim().replace(/^[\s\-–—:|/]+|[\s\-–—:|/]+$/g, "");
+    const style = t.match(/(.+?)\s*[\(\[]?\s*(?:in the style of|as made famous by|made famous by)\s+(.+?)[\)\]]?$/i);
+    const tidy = x => x.replace(/\s+video$/i, "").replace(/^[\s\-–—:|/"'“”]+|[\s\-–—:|/"'“”]+$/g, "").trim();
+    if (style) return [tidy(style[1]), tidy(style[2])];
+    const parts = t.split(/\s+[-–—\/]\s+|\s*[-–—]\s*(?=[\u4e00-\u9fff])/).map(tidy).filter(Boolean);
+    if (parts.length < 2) return [tidy(t) || raw.trim(), ""];
+    const left = parts[0], right = parts.slice(1).join(" - ");
+    const artists = new Set(allSongs().map(s => norm(s.artist)));
+    const titles = new Set(allSongs().map(s => norm(s.title)));
+    const multi = /\b(ft\.?|feat\.?|featuring)\b|&/i;
+    let leftIsArtist = (artists.has(norm(left)) && !artists.has(norm(right))) || (titles.has(norm(right)) && !titles.has(norm(left)));
+    if (!leftIsArtist && multi.test(left) && !multi.test(right)) leftIsArtist = true;
+    return leftIsArtist ? [right, left] : [left, right];
+  }
   $("addForm").addEventListener("submit", e => {
     e.preventDefault();
     const id = parseYouTubeId($("fUrl").value);
