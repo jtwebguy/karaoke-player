@@ -123,6 +123,21 @@
   .rstat b{color:var(--ok)}
   .modal .row{justify-content:center}
   .rlink{font-size:12px;word-break:break-all;color:var(--accent2)}
+  /* Guided tour */
+  #bHelp{margin-left:12px;padding:6px 12px;font-size:13px;--c:#ffcc33;background:color-mix(in srgb,var(--c) 16%,var(--panel2));border-color:color-mix(in srgb,var(--c) 55%,transparent);color:color-mix(in srgb,var(--c) 70%,#fff)}
+  .tour-block{position:fixed;inset:0;z-index:60}
+  .tour-spot{position:fixed;z-index:61;border-radius:14px;box-shadow:0 0 0 9999px rgba(5,4,12,.74),0 0 0 3px var(--accent2),0 0 24px var(--accent2);pointer-events:none;transition:all .25s ease}
+  .tour-spot.center{width:0;height:0;left:50%;top:40%;box-shadow:0 0 0 9999px rgba(5,4,12,.74)}
+  .tour-card{position:fixed;z-index:62;width:min(360px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--accent2);border-radius:16px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.5);transition:top .25s ease,left .25s ease}
+  .tour-card h3{margin:0 0 6px;font-size:18px}
+  .tour-card p{margin:0 0 14px;color:#d9d4f5;font-size:14px;line-height:1.5}
+  .tour-card p b{color:#fff}
+  .tour-foot{display:flex;align-items:center;gap:8px}
+  .tour-dots{display:flex;gap:5px;margin-right:auto}
+  .tour-dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+  .tour-dots i.on{background:var(--accent2)}
+  .tour-foot button{padding:7px 12px;font-size:13px}
+  .tour-skip{background:transparent;border-color:transparent;color:var(--muted)}
   kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:11px}
 </style>
 </head>
@@ -130,6 +145,7 @@
 <header>
   <h1>🎤 <span>Karaoke</span> Player</h1>
   <div class="now" id="nowLabel">No song playing</div>
+  <button id="bHelp" title="Show the quick guide">❓ Guide</button>
 </header>
 
 <main>
@@ -688,10 +704,105 @@
     if (b.dataset.a === "play") playNow(no);
   });
 
+  // ---------- quick guide (shown once, replay with ❓ Guide) ----------
+  const LS_TOUR = "karaoke.tourDone";
+  let tourOpen = false, tourStep = 0, tourEls = null;
+  const card = sel => () => document.querySelector(sel)?.closest(".card");
+  const TOUR = [
+    { title: "Welcome to Karaoke Player 🎤", text: "A quick tour of how to pick songs, queue them up and sing. It takes about a minute." },
+    { el: () => document.querySelector(".stage"), title: "The screen",
+      text: "Lyrics play here. The <b>next song numbers</b> show across the top, and the number you're typing appears in blue. If an ad plays, click YouTube's <b>Skip</b> button in the <b>bottom-right corner</b>." },
+    { el: () => $("rKeys"), prep: () => showRPane("keys"), title: "Pick a song by number",
+      text: "Type a 6-digit song number on the keypad (or your keyboard), then press <b>Reserve</b> to add it to the queue, <b>Priority</b> to make it next, or <b>Play Now</b>." },
+    { el: () => $("rTabs"), prep: () => showRPane("keys"), title: "Or browse the songs",
+      text: "Open the <b>📖 Songs</b> tab to search by title or artist. <b>＋</b> adds a song to the queue and <b>▶︎</b> plays it right away. The full song book is also at the bottom of the page." },
+    { el: card("#queue"), title: "Your queue",
+      text: "Songs play in this order. Use <b>↑</b> to move one up or <b>✕</b> to remove it." },
+    { el: () => document.querySelector(".controls"), title: "Player controls",
+      text: "<b>Play/Pause</b> is the green button. You also have Stop, Restart, Skip, volume, tempo, the score screen and fullscreen." },
+    { el: () => $("bRemote"), title: "Use your phone as a remote",
+      text: "Click <b>📱 Remote</b> and scan the QR code. Everyone can pick songs from their own phone." },
+    { el: card("#addForm"), title: "Add your own songs",
+      text: "Paste any YouTube karaoke link to add it. Your songs get numbers from <b>900001</b> and are saved in this browser." },
+    { title: "You're all set! 🎶", text: "Pick a song and start singing. You can open this guide again any time with <b>❓ Guide</b> at the top." },
+  ];
+  function startTour(){
+    if (tourOpen) return;
+    tourOpen = true; tourStep = 0;
+    const block = document.createElement("div"); block.className = "tour-block";
+    const spot = document.createElement("div"); spot.className = "tour-spot";
+    const box = document.createElement("div"); box.className = "tour-card"; box.setAttribute("role", "dialog"); box.setAttribute("aria-live", "polite");
+    document.body.append(block, spot, box);
+    tourEls = { block, spot, box };
+    box.addEventListener("click", e => {
+      const a = e.target.closest("button")?.dataset.t;
+      if (a === "next") tourGo(tourStep + 1);
+      if (a === "back") tourGo(tourStep - 1);
+      if (a === "skip" || a === "done") endTour();
+    });
+    window.addEventListener("resize", placeTour);
+    window.addEventListener("scroll", placeTour, true);
+    tourGo(0);
+  }
+  function tourGo(i){
+    if (i < 0 || i >= TOUR.length) return;
+    tourStep = i;
+    const s = TOUR[i], last = i === TOUR.length - 1;
+    try { s.prep?.(); } catch {}
+    tourEls.box.innerHTML = `<h3>${s.title}</h3><p>${s.text}</p>
+      <div class="tour-foot"><div class="tour-dots">${TOUR.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>
+      ${last ? "" : `<button class="tour-skip" data-t="skip">Skip</button>`}
+      ${i > 0 ? `<button data-t="back">Back</button>` : ""}
+      <button class="primary" data-t="${last ? "done" : "next"}">${last ? "Start singing" : i === 0 ? "Show me" : "Next"}</button></div>`;
+    const el = s.el?.();
+    if (el) el.scrollIntoView({ block: "center", behavior: "instant" });
+    placeTour();
+    tourEls.box.querySelector(".primary")?.focus();
+  }
+  function placeTour(){
+    if (!tourOpen) return;
+    const { spot, box } = tourEls, s = TOUR[tourStep], el = s.el?.();
+    const vw = innerWidth, vh = innerHeight, bw = box.offsetWidth, bh = box.offsetHeight, pad = 8, gap = 14;
+    if (!el) {
+      spot.className = "tour-spot center"; Object.assign(spot.style, { left: "50%", top: "40%", width: "0px", height: "0px" });
+      box.style.left = Math.round((vw - bw) / 2) + "px"; box.style.top = Math.round(Math.max(16, vh * 0.4 - bh / 2)) + "px";
+      return;
+    }
+    const r = el.getBoundingClientRect();
+    spot.className = "tour-spot";
+    Object.assign(spot.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
+    let top, left;
+    if (r.bottom + gap + bh + pad < vh) top = r.bottom + pad + gap;              // below
+    else if (r.top - gap - bh - pad > 0) top = r.top - pad - gap - bh;           // above
+    else { top = Math.min(Math.max(16, r.top), vh - bh - 16);                    // beside
+           left = r.right + gap + bw < vw ? r.right + pad + gap : r.left - pad - gap - bw; }
+    if (left === undefined) left = r.left + r.width / 2 - bw / 2;
+    box.style.left = Math.round(Math.min(Math.max(16, left), vw - bw - 16)) + "px";
+    box.style.top = Math.round(Math.min(Math.max(16, top), vh - bh - 16)) + "px";
+  }
+  function endTour(){
+    if (!tourOpen) return;
+    tourOpen = false;
+    Object.values(tourEls).forEach(n => n.remove()); tourEls = null;
+    window.removeEventListener("resize", placeTour);
+    window.removeEventListener("scroll", placeTour, true);
+    store.set(LS_TOUR, true);
+    showRPane("keys"); window.scrollTo({ top: 0 });
+  }
+  document.addEventListener("keydown", e => {
+    if (!tourOpen) return;
+    if (e.key === "Escape") endTour();
+    else if (e.key === "ArrowRight") { e.preventDefault(); tourStep === TOUR.length - 1 ? endTour() : tourGo(tourStep + 1); }
+    else if (e.key === "ArrowLeft") tourGo(tourStep - 1);
+  });
+  $("bHelp").onclick = startTour;
+  if (!store.get(LS_TOUR, false)) setTimeout(() => { if (!$("remoteModal").classList.contains("open")) startTour(); }, 900);
+
   // ---------- keyboard ----------
   document.addEventListener("keydown", e => {
     if (e.target.matches("input, textarea")) return;
     if ($("remoteModal").classList.contains("open")) { if (e.key === "Escape") $("bCloseRemote").click(); return; }
+    if (tourOpen) return;
     if (/^[0-9]$/.test(e.key)) { digit(e.key); return; }
     switch (e.key) {
       case "Backspace": backspace(); break;
