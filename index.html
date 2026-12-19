@@ -140,6 +140,44 @@
   .tour-foot button{padding:7px 12px;font-size:13px}
   .tour-skip{background:transparent;border-color:transparent;color:var(--muted)}
   kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:11px}
+  /* ---------- Responsive ---------- */
+  .martist{display:none}
+  @media (max-width:900px){
+    main{display:flex;flex-direction:column;gap:14px;padding:12px}
+    main > section, main > aside.side{display:contents}
+    main .card{min-width:0;margin-top:0!important}
+    main > section > .card:first-child{order:1}          /* video + controls */
+    main > aside > .card:nth-child(1){order:2}           /* remote */
+    main > aside > .card:nth-child(2){order:3}           /* queue */
+    main > section > .card:nth-child(2){order:4}         /* song book */
+    main > aside > .card:nth-child(3){order:5}           /* add your own song */
+    .bookwrap{max-height:60vh}
+  }
+  @media (max-width:600px){
+    header{padding:10px 12px;gap:8px}
+    header h1{font-size:18px;white-space:nowrap}
+    .now{font-size:11px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+    #bHelp{margin-left:4px;padding:5px 8px;white-space:nowrap}
+    .card{padding:12px}
+    .controls{gap:6px}
+    .controls button{padding:8px 10px;font-size:14px}
+    .bookhead input{min-width:0;flex:1 1 140px}
+    table{table-layout:fixed}
+    th:nth-child(1),td.no{width:66px}
+    td.no{font-size:12px;padding-left:4px;padding-right:4px;text-overflow:clip}
+    th:nth-child(1){padding-left:4px}
+    th:nth-child(3),td.artist{display:none}
+    th:nth-child(4),td.act{width:112px}
+    td{overflow:hidden;text-overflow:ellipsis}
+    .martist{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    td.act button{padding:4px 7px}
+    .pad button{padding:10px 0;font-size:18px}
+    .led{font-size:28px}
+    footer{display:none}
+    .qbar .chip{padding:1px 6px}
+    .modal .box{padding:18px}
+    .pcode{font-size:34px;letter-spacing:6px}
+  }
 </style>
 </head>
 <body>
@@ -334,7 +372,7 @@
     $("book").innerHTML = rows.length ? rows.map(s => `
       <tr data-no="${s.no}">
         <td class="no">${s.no}</td>
-        <td>${esc(s.title)}${s.user ? '<span class="tag">mine</span>' : ""}</td>
+        <td>${esc(s.title)}${s.user ? '<span class="tag">mine</span>' : ""}<span class="martist">${esc(s.artist)}</span></td>
         <td class="artist">${esc(s.artist)}</td>
         <td class="act">
           <button data-a="reserve">+ Queue</button>
