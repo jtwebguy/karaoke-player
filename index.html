@@ -467,7 +467,7 @@
         <td>${esc(s.title)}${s.user ? '<span class="tag">mine</span>' : ""}<span class="martist">${esc(s.artist)}</span></td>
         <td class="artist">${esc(s.artist)}</td>
         <td class="act">
-          <button data-a="reserve">+ Queue</button>
+          <button data-a="reserve" title="Add to song list" aria-label="Add to song list">＋</button>
           <button data-a="play">▶︎</button>
           ${s.user ? '<button data-a="del" class="danger" title="Delete">✕</button>' : ""}
         </td>
@@ -1008,15 +1008,28 @@
   if (location.hostname.endsWith("github.io")) $("bProject").hidden = true;
 
   // ---------- affiliate picks (rotating every 6 s, pauses on hover) ----------
-  const AFFILIATES = [
-    { title: "Apple iPhone 18 Pro Max", img: "https://img.lazcdn.com/g/ff/kf/Sa02c3d04089e430f9c42fc470beaa591F.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qZP?t=p-iH32AX5-s2LwYvAt" },
-    { title: "Apple AirTag (2nd generation)", img: "https://img.lazcdn.com/g/p/e26a9fdb817f19d37e26684da0b1f982.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qdI?t=p-iH03Rk4-s2LfiuGu" },
-    { title: "Apple Watch Ultra 4 GPS + Cellular 49mm", img: "https://img.lazcdn.com/g/p/6c26246ee3399a44eb50e304759993ad.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qeM?t=p-iH3Fasr-s2LxiqEz" },
-    { title: "Apple 13-inch MacBook Air (M5, 24GB, 1TB)", img: "https://img.lazcdn.com/g/p/92e677eb11cee08374224ddc7d79bcef.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qfU?t=p-iH03lbY-s2LgZivI" },
-    { title: "Apple AirPods Max 2", img: "https://img.lazcdn.com/g/p/4788570057be65b3c43da2a246f1df3d.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qhc?t=p-iH04lbe-s2Lfia9h" },
-    { title: "Infinix Smart 20 (128GB, 120Hz display, 5200 mAh)", img: "https://img.lazcdn.com/g/p/19e585791812826653ad7b9950410d64.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qkx?t=p-iGnbCYn-s2KPCvXF" },
-    { title: "Redchef 3-Ply Stainless Steel Pressure Cooker", img: "https://img.lazcdn.com/g/ff/kf/S9934ca0ca31945508d082fe5957e17d1f.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qHy?t=p-i5ficym-sXdyjke" }
+  // Each visit picks one set at random, then rotates through its products. Add more sets as new [ ... ] blocks.
+  const AFFILIATE_SETS = [
+    [ // set 1
+      { title: "Apple iPhone 18 Pro Max", img: "https://img.lazcdn.com/g/ff/kf/Sa02c3d04089e430f9c42fc470beaa591F.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qZP?t=p-iH32AX5-s2LwYvAt" },
+      { title: "Apple AirTag (2nd generation)", img: "https://img.lazcdn.com/g/p/e26a9fdb817f19d37e26684da0b1f982.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qdI?t=p-iH03Rk4-s2LfiuGu" },
+      { title: "Apple Watch Ultra 4 GPS + Cellular 49mm", img: "https://img.lazcdn.com/g/p/6c26246ee3399a44eb50e304759993ad.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qeM?t=p-iH3Fasr-s2LxiqEz" },
+      { title: "Apple 13-inch MacBook Air (M5, 24GB, 1TB)", img: "https://img.lazcdn.com/g/p/92e677eb11cee08374224ddc7d79bcef.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qfU?t=p-iH03lbY-s2LgZivI" },
+      { title: "Apple AirPods Max 2", img: "https://img.lazcdn.com/g/p/4788570057be65b3c43da2a246f1df3d.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qhc?t=p-iH04lbe-s2Lfia9h" },
+      { title: "Infinix Smart 20 (128GB, 120Hz display, 5200 mAh)", img: "https://img.lazcdn.com/g/p/19e585791812826653ad7b9950410d64.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qkx?t=p-iGnbCYn-s2KPCvXF" },
+      { title: "Redchef 3-Ply Stainless Steel Pressure Cooker", img: "https://img.lazcdn.com/g/ff/kf/S9934ca0ca31945508d082fe5957e17d1f.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qHy?t=p-i5ficym-sXdyjke" }
+    ],
+    [ // set 2
+      { title: "Colgate Fresh Confidence Toothpaste (Pack of 6)", img: "https://img.lazcdn.com/g/p/346d5d0fd7d8d9b4a4b3c11fceb0dcce.jpg_720x720q80.jpg_.webp", url: "https://s.lazada.com.ph/s.0o2ssH?t=p-i4yXA5o-sYUQpSK" },
+      { title: "Presto Creams Peanut Butter (Bundle of 4)", img: "https://img.lazcdn.com/g/p/12c1608332694997405d8b0897fdd034.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2syt?t=p-i5mYOq7-sYSbjHY" },
+      { title: "Palmolive Naturals Intensive Moisture Shampoo 1L", img: "https://img.lazcdn.com/g/p/c67d73048a6a546f52bee4117471c212.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2HbQ?t=p-i4F5TF7-sSmoRjB" },
+      { title: "Moose Gear Baby Value Wipes 480s (6 packs)", img: "https://img.lazcdn.com/g/p/0534bd8b9f14bb479dde5168225eb7a7.jpg_720x720q80.jpg_.webp", url: "https://s.lazada.com.ph/s.0o2Hek?t=p-i5DO8yE-sU3GadE" },
+      { title: "Dellcross Dishwashing Liquid 1 Gallon (Calamansi)", img: "https://img.lazcdn.com/g/ff/kf/S654564b3c7774f0891847ebf52151b30r.jpg_720x720q80.jpg_.webp", url: "https://s.lazada.com.ph/s.0o2H6X?t=p-i4cQHtZ-sPiW6WG" },
+      { title: "Dellcross Pet Shampoo 1 Gallon", img: "https://img.lazcdn.com/g/ff/kf/S3aa480e8c643433f8ede61c6d682cf1di.jpg_720x720q80.jpg_.webp", url: "https://s.lazada.com.ph/s.0o2Hjo?t=p-i4de2tr-sPuBetg" },
+      { title: "Dellcross 3kg Powder Detergent + Free 250ml Fabcon", img: "https://img.lazcdn.com/g/p/e34843c3925f6b73672dd731adcae42d.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2HNC?t=p-i5MnqNR-sVHSg2k" }
+    ]
   ];
+  const AFFILIATES = AFFILIATE_SETS[Math.floor(Math.random() * AFFILIATE_SETS.length)];
   let affI = Math.floor(Math.random() * AFFILIATES.length), affTimer = null;
   function showAff(i, instant){
     affI = (i + AFFILIATES.length) % AFFILIATES.length;
