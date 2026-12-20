@@ -143,8 +143,8 @@
 <nav id="nav" class="hidden">
   <div class="in">
     <button data-tab="Remote" class="on">🎛 Remote</button>
-    <button data-tab="Songs">📖 Songs</button>
-    <button data-tab="Queue">🎶 Queue <span id="qCount"></span></button>
+    <button data-tab="Songs">📖 Song Book</button>
+    <button data-tab="Queue">🎶 Reserved List <span id="qCount"></span></button>
   </div>
 </nav>
 <div class="toast" id="toast"></div>
@@ -245,7 +245,7 @@
     $("qList").innerHTML = s.queue.length ? s.queue.map((q, i) => `
       <li><span class="n">${esc(q.no)}</span><span class="t"><b>${esc(q.title)}</b><span>${esc(q.artist)}</span></span>
       ${i > 0 ? `<button data-q="up" data-i="${i}">↑</button>` : ""}<button class="danger" data-q="rm" data-i="${i}">✕</button></li>`).join("")
-      : `<li class="empty" style="display:block">Queue is empty. Reserve songs from the Remote or Songs tab.</li>`;
+      : `<li class="empty" style="display:block">No songs reserved yet. Reserve songs from the Remote or Song Book tab.</li>`;
     renderLed();
   }
   function renderLed(){
