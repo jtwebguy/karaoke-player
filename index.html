@@ -10,6 +10,7 @@
 <style>
   :root{--bg:#0d0b1a;--panel:#17142b;--panel2:#211d3d;--line:#332d5c;--text:#f1eefe;--muted:#9c95c4;--accent:#ff3d8b;--accent2:#29d9ff;--ok:#43e08a;--led:#ffb627}
   *{box-sizing:border-box}
+  html{overflow-x:hidden}  /* never let anything make the page scroll sideways */
   body{margin:0;background:radial-gradient(ellipse at top,#241c4d,var(--bg) 60%);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans TC",sans-serif;min-height:100vh}
   header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line)}
   header h1{margin:0;font-size:22px;letter-spacing:.5px}
