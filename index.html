@@ -146,7 +146,15 @@
   kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:11px}
   /* Project inquiry form */
   #bProject{margin-left:8px;padding:6px 12px;font-size:13px;--c:#43e08a;background:color-mix(in srgb,var(--c) 16%,var(--panel2));border-color:color-mix(in srgb,var(--c) 55%,transparent);color:color-mix(in srgb,var(--c) 70%,#fff);white-space:nowrap}
-  #projModal .box{max-width:440px;text-align:left;max-height:calc(100vh - 32px);overflow:auto}
+  /* "Have a project?" pull-tab on the right edge + slide-out drawer */
+  .ppull{position:fixed;right:0;top:130px;z-index:40;writing-mode:vertical-rl;transform:rotate(180deg);padding:16px 9px;border-radius:0 12px 12px 0;border:1px solid color-mix(in srgb,#43e08a 60%,transparent);border-left:0;background:color-mix(in srgb,#43e08a 22%,var(--panel2));color:#d6ffe6;font-size:13px;font-weight:600;letter-spacing:.5px;white-space:nowrap;box-shadow:0 4px 18px rgba(0,0,0,.45);transition:padding .2s ease,background .2s ease}
+  .ppull:hover,.ppull:focus-visible{padding-top:22px;background:color-mix(in srgb,#43e08a 34%,var(--panel2))}
+  .ppull[hidden]{display:none}
+  #projModal{display:block;visibility:hidden;padding:0;background:rgba(5,4,12,0);transition:background .3s ease,visibility 0s linear .3s}
+  #projModal.open{visibility:visible;background:rgba(5,4,12,.6);transition:background .3s ease}
+  #projModal .box{position:absolute;top:0;right:0;bottom:0;width:min(420px,100vw);max-width:none;border-radius:16px 0 0 16px;border-right:0;text-align:left;overflow:auto;transform:translateX(100%);transition:transform .3s ease;box-shadow:-12px 0 40px rgba(0,0,0,.5)}
+  #projModal.open .box{transform:none}
+  .pclose{position:absolute;top:12px;right:12px;padding:4px 10px;font-size:16px;line-height:1}
   .pform{display:grid;gap:10px;margin-top:12px}
   .pform label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
   .pform select,.pform textarea{background:#0a0812;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;width:100%}
@@ -193,6 +201,8 @@
     #bHelp{margin-left:4px;padding:5px 8px;white-space:nowrap}
     #bProject{margin-left:4px;padding:5px 8px}
     #bProject .lbl{display:none}
+    .ppull{top:auto;bottom:110px;font-size:11px;padding:12px 6px}
+    .ppull:hover,.ppull:focus-visible{padding-top:16px}
     #bShare{margin-left:4px;padding:5px 8px}
     #bShare .lbl{display:none}
     .pform .two{grid-template-columns:1fr}
@@ -231,7 +241,6 @@
   <div class="now" id="nowLabel">No song playing</div>
   <button id="bHelp" title="Show the quick guide">❓ Guide</button>
   <button id="bShare" title="Share this app">🔗<span class="lbl"> Share</span></button>
-  <button id="bProject" title="Have a project? Get in touch">💼<span class="lbl"> Have a project?</span></button>
 </header>
 
 <main>
@@ -351,8 +360,10 @@
 
 <footer>Keys: <kbd>0–9</kbd> enter number · <kbd>Enter</kbd> reserve · <kbd>Backspace</kbd> delete digit · <kbd>Space</kbd> play/pause · <kbd>N</kbd> skip · <kbd>R</kbd> restart · <kbd>+</kbd>/<kbd>−</kbd> volume · <kbd>M</kbd> mute · <kbd>F</kbd> fullscreen</footer>
 
+<button class="ppull" id="bPull" title="Have a project? Get in touch" aria-controls="projModal">💼 Have a project?</button>
 <div class="modal" id="projModal">
   <div class="box" role="dialog" aria-labelledby="projTitle">
+    <button type="button" class="pclose" id="projX" aria-label="Close">✕</button>
     <div id="projBody">
       <h3 id="projTitle">💼 Have a project in mind?</h3>
       <div class="hint">I build web apps like this one. Tell me a little about yours and I'll get back to you.</div>
@@ -985,7 +996,8 @@
     setTimeout(() => $("projForm").elements.name.focus(), 50);
   }
   function closeProject(){ $("projModal").classList.remove("open"); }
-  $("bProject").onclick = openProject;
+  $("bPull").onclick = openProject;
+  $("projX").onclick = closeProject;
   $("projCancel").onclick = closeProject;
   $("projClose").onclick = closeProject;
   $("projModal").addEventListener("click", e => { if (e.target.id === "projModal") closeProject(); });
@@ -1007,7 +1019,7 @@
     } finally { send.disabled = false; send.textContent = "Send"; }
   });
   // The form only works on the Netlify site, so hide the button on the old GitHub Pages address
-  if (location.hostname.endsWith("github.io")) $("bProject").hidden = true;
+  if (location.hostname.endsWith("github.io")) $("bPull").hidden = true;
 
   // ---------- affiliate picks (rotating every 6 s, pauses on hover) ----------
   // Each visit picks one set at random, then rotates through its products. Add more sets as new [ ... ] blocks.
