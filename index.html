@@ -181,7 +181,7 @@
     main > section > .card:first-child{order:1}          /* video + controls */
     main > aside > .card:nth-child(1){order:2}           /* remote */
     main > aside > .card:nth-child(2){order:3}           /* affiliate picks */
-    main > aside > .card:nth-child(3){order:4}           /* song list */
+    main > aside > .card:nth-child(3){order:4}           /* reserved list */
     main > section > .card:nth-child(2){order:5}         /* song book */
     main > aside > .card:nth-child(4){order:6}           /* add your own song */
     .bookwrap{max-height:60vh}
@@ -320,7 +320,7 @@
       <div class="aff-dots" id="affDots"></div>
     </div>
     <div class="card">
-      <h2>Song List <span id="qCount" class="hint"></span></h2>
+      <h2>Reserved List <span id="qCount" class="hint"></span></h2>
       <ol class="queue" id="queue"></ol>
       <div class="row" style="margin-top:8px"><button id="bClearQ" class="danger">Clear queue</button></div>
     </div>
@@ -467,7 +467,7 @@
         <td>${esc(s.title)}${s.user ? '<span class="tag">mine</span>' : ""}<span class="martist">${esc(s.artist)}</span></td>
         <td class="artist">${esc(s.artist)}</td>
         <td class="act">
-          <button data-a="reserve" title="Add to song list" aria-label="Add to song list">＋</button>
+          <button data-a="reserve" title="Add to reserved list" aria-label="Add to reserved list">＋</button>
           <button data-a="play">▶︎</button>
           ${s.user ? '<button data-a="del" class="danger" title="Delete">✕</button>' : ""}
         </td>
@@ -510,7 +510,7 @@
       const s = findSong(no) || { title: "(missing)", artist: "" };
       return `<li data-i="${i}"><span class="n">${no}</span><span class="t" title="${esc(s.title)} — ${esc(s.artist)}">${esc(s.title)} <span class="hint">· ${esc(s.artist)}</span></span>
         <button data-a="up" title="Move up">↑</button><button data-a="rm" class="danger" title="Remove">✕</button></li>`;
-    }).join("") : `<div class="empty">Queue is empty. Reserve a song to start.</div>`;
+    }).join("") : `<div class="empty">No songs reserved yet. Reserve a song to start.</div>`;
     if (!current && !scoring) idleOverlay();
     setNowLabel(); renderQbar();
   }
@@ -740,7 +740,9 @@
   let peer = null, remoteCode = null, retries = 0, syncTimer = null, songsKey = "";
   const conns = new Set();
   const newCode = () => String(Math.floor(100000 + Math.random() * 900000));
-  const remoteUrl = () => new URL("remote.html?code=" + remoteCode, location.href).href;
+  // Always point phones at the main (Netlify) site, even when the player is opened from another address
+  const REMOTE_PAGE = "https://karyokee.netlify.app/remote.html";
+  const remoteUrl = () => REMOTE_PAGE + "?code=" + remoteCode;
   function setRStat(html){ $("rStat").innerHTML = html; }
   function updateRCount(){
     $("rCount").textContent = conns.size ? `(${conns.size})` : "";
@@ -872,7 +874,7 @@
       text: "Type a 6-digit song number on the keypad (or your keyboard), then press <b>Reserve</b> to add it to the queue, <b>Priority</b> to make it next, or <b>Play Now</b>." },
     { el: () => $("rTabs"), prep: () => showRPane("keys"), title: "Or browse the songs",
       text: "Open the <b>📖 Songs</b> tab to search by title or artist. <b>＋</b> adds a song to the queue and <b>▶︎</b> plays it right away. The full song book is also at the bottom of the page." },
-    { el: card("#queue"), title: "Your song list",
+    { el: card("#queue"), title: "Your reserved list",
       text: "Songs play in this order. Use <b>↑</b> to move one up or <b>✕</b> to remove it." },
     { el: () => document.querySelector(".controls"), title: "Player controls",
       text: "<b>Play/Pause</b> is the green button. You also have Stop, Restart, Skip, volume, tempo, the score screen and fullscreen." },
