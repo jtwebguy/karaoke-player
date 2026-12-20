@@ -157,6 +157,21 @@
   .pform .err{min-height:0}
   .pdone{text-align:center;padding:18px 0 6px}
   .pdone .big{font-size:40px}
+  /* Affiliate picks (rotating) */
+  .aff h2{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .aff .adtag{font-size:10px;letter-spacing:.5px;text-transform:none;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-weight:400}
+  .aff-slide{display:flex;gap:12px;align-items:center;text-decoration:none;color:var(--text);border-radius:12px;padding:8px;background:var(--panel2);border:1px solid var(--line);transition:opacity .25s ease,border-color .2s;min-height:102px}
+  .aff-slide:hover{border-color:var(--accent2)}
+  .aff-slide.fade{opacity:0}
+  .aff-slide img{width:84px;height:84px;object-fit:contain;background:#fff;border-radius:10px;flex:none}
+  .aff-slide .t{font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .aff-slide .cta{display:inline-block;margin-top:6px;font-size:12px;color:#ffcc33}
+  .aff-slide > div{min-width:0}
+  .aff-dots{display:flex;gap:6px;justify-content:center;margin-top:10px}
+  .aff-dots button{width:8px;height:8px;padding:0;border-radius:50%;border:0;background:var(--line);cursor:pointer}
+  .aff-dots button.on{background:var(--accent2)}
+  /* Share button */
+  #bShare{margin-left:8px;padding:6px 12px;font-size:13px;--c:#29d9ff;background:color-mix(in srgb,var(--c) 16%,var(--panel2));border-color:color-mix(in srgb,var(--c) 55%,transparent);color:color-mix(in srgb,var(--c) 70%,#fff);white-space:nowrap}
   /* ---------- Responsive ---------- */
   .martist{display:none}
   @media (max-width:900px){
@@ -165,9 +180,10 @@
     main .card{min-width:0;margin-top:0!important}
     main > section > .card:first-child{order:1}          /* video + controls */
     main > aside > .card:nth-child(1){order:2}           /* remote */
-    main > aside > .card:nth-child(2){order:3}           /* queue */
-    main > section > .card:nth-child(2){order:4}         /* song book */
-    main > aside > .card:nth-child(3){order:5}           /* add your own song */
+    main > aside > .card:nth-child(2){order:3}           /* affiliate picks */
+    main > aside > .card:nth-child(3){order:4}           /* song list */
+    main > section > .card:nth-child(2){order:5}         /* song book */
+    main > aside > .card:nth-child(4){order:6}           /* add your own song */
     .bookwrap{max-height:60vh}
   }
   @media (max-width:600px){
@@ -177,6 +193,8 @@
     #bHelp{margin-left:4px;padding:5px 8px;white-space:nowrap}
     #bProject{margin-left:4px;padding:5px 8px}
     #bProject .lbl{display:none}
+    #bShare{margin-left:4px;padding:5px 8px}
+    #bShare .lbl{display:none}
     .pform .two{grid-template-columns:1fr}
     .card{padding:12px}
     .controls{gap:6px}
@@ -198,6 +216,13 @@
     .modal .box{padding:18px}
     .pcode{font-size:34px;letter-spacing:6px}
   }
+  @media (max-width:420px){
+    header{gap:4px;padding:10px}
+    header h1{font-size:15px}
+    .now{display:none}
+    #bHelp{margin-left:auto}
+    #bHelp,#bShare,#bProject{padding:4px 6px;font-size:12px}
+  }
 </style>
 </head>
 <body>
@@ -205,6 +230,7 @@
   <h1>🎤 <span>Karaoke</span> Player</h1>
   <div class="now" id="nowLabel">No song playing</div>
   <button id="bHelp" title="Show the quick guide">❓ Guide</button>
+  <button id="bShare" title="Share this app">🔗<span class="lbl"> Share</span></button>
   <button id="bProject" title="Have a project? Get in touch">💼<span class="lbl"> Have a project?</span></button>
 </header>
 
@@ -288,8 +314,13 @@
       </div>
     </div>
 
+    <div class="card aff" id="affCard">
+      <h2>🛍️ Picks for you <span class="adtag">Affiliate links</span></h2>
+      <a class="aff-slide" id="affSlide" target="_blank" rel="sponsored noopener noreferrer"></a>
+      <div class="aff-dots" id="affDots"></div>
+    </div>
     <div class="card">
-      <h2>Queue <span id="qCount" class="hint"></span></h2>
+      <h2>Song List <span id="qCount" class="hint"></span></h2>
       <ol class="queue" id="queue"></ol>
       <div class="row" style="margin-top:8px"><button id="bClearQ" class="danger">Clear queue</button></div>
     </div>
@@ -841,7 +872,7 @@
       text: "Type a 6-digit song number on the keypad (or your keyboard), then press <b>Reserve</b> to add it to the queue, <b>Priority</b> to make it next, or <b>Play Now</b>." },
     { el: () => $("rTabs"), prep: () => showRPane("keys"), title: "Or browse the songs",
       text: "Open the <b>📖 Songs</b> tab to search by title or artist. <b>＋</b> adds a song to the queue and <b>▶︎</b> plays it right away. The full song book is also at the bottom of the page." },
-    { el: card("#queue"), title: "Your queue",
+    { el: card("#queue"), title: "Your song list",
       text: "Songs play in this order. Use <b>↑</b> to move one up or <b>✕</b> to remove it." },
     { el: () => document.querySelector(".controls"), title: "Player controls",
       text: "<b>Play/Pause</b> is the green button. You also have Stop, Restart, Skip, volume, tempo, the score screen and fullscreen." },
@@ -975,6 +1006,46 @@
   });
   // The form only works on the Netlify site, so hide the button on the old GitHub Pages address
   if (location.hostname.endsWith("github.io")) $("bProject").hidden = true;
+
+  // ---------- affiliate picks (rotating every 6 s, pauses on hover) ----------
+  const AFFILIATES = [
+    { title: "Apple iPhone 18 Pro Max", img: "https://img.lazcdn.com/g/ff/kf/Sa02c3d04089e430f9c42fc470beaa591F.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qZP?t=p-iH32AX5-s2LwYvAt" },
+    { title: "Apple AirTag (2nd generation)", img: "https://img.lazcdn.com/g/p/e26a9fdb817f19d37e26684da0b1f982.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qdI?t=p-iH03Rk4-s2LfiuGu" },
+    { title: "Apple Watch Ultra 4 GPS + Cellular 49mm", img: "https://img.lazcdn.com/g/p/6c26246ee3399a44eb50e304759993ad.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qeM?t=p-iH3Fasr-s2LxiqEz" },
+    { title: "Apple 13-inch MacBook Air (M5, 24GB, 1TB)", img: "https://img.lazcdn.com/g/p/92e677eb11cee08374224ddc7d79bcef.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qfU?t=p-iH03lbY-s2LgZivI" },
+    { title: "Apple AirPods Max 2", img: "https://img.lazcdn.com/g/p/4788570057be65b3c43da2a246f1df3d.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qhc?t=p-iH04lbe-s2Lfia9h" },
+    { title: "Infinix Smart 20 (128GB, 120Hz display, 5200 mAh)", img: "https://img.lazcdn.com/g/p/19e585791812826653ad7b9950410d64.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qkx?t=p-iGnbCYn-s2KPCvXF" },
+    { title: "Redchef 3-Ply Stainless Steel Pressure Cooker", img: "https://img.lazcdn.com/g/ff/kf/S9934ca0ca31945508d082fe5957e17d1f.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0o2qHy?t=p-i5ficym-sXdyjke" }
+  ];
+  let affI = Math.floor(Math.random() * AFFILIATES.length), affTimer = null;
+  function showAff(i, instant){
+    affI = (i + AFFILIATES.length) % AFFILIATES.length;
+    const a = AFFILIATES[affI], el = $("affSlide");
+    const paint = () => {
+      el.href = a.url;
+      el.setAttribute("aria-label", a.title + " (opens Lazada in a new tab)");
+      el.innerHTML = `<img src="${a.img}" alt="" referrerpolicy="no-referrer"><div><div class="t">${esc(a.title)}</div><span class="cta">View on Lazada →</span></div>`;
+      el.classList.remove("fade");
+    };
+    if (instant) paint(); else { el.classList.add("fade"); setTimeout(paint, 250); }
+    [...$("affDots").children].forEach((b, k) => b.classList.toggle("on", k === affI));
+  }
+  function restartAff(){ clearInterval(affTimer); affTimer = setInterval(() => { if (!document.hidden) showAff(affI + 1); }, 6000); }
+  $("affDots").innerHTML = AFFILIATES.map((_, k) => `<button aria-label="Show item ${k + 1}"></button>`).join("");
+  $("affDots").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; showAff([...$("affDots").children].indexOf(b)); restartAff(); });
+  $("affCard").addEventListener("mouseenter", () => clearInterval(affTimer));
+  $("affCard").addEventListener("mouseleave", restartAff);
+  showAff(affI, true); restartAff();
+  setTimeout(() => AFFILIATES.forEach(a => { const im = new Image(); im.referrerPolicy = "no-referrer"; im.src = a.img; }), 2000);
+
+  // ---------- share the app ----------
+  const SHARE_URL = "https://karyokee.netlify.app/";
+  $("bShare").onclick = async () => {
+    const data = { title: "Karyokee: KTV-style karaoke", text: "Sing karaoke with song numbers, and use your phone as the remote 🎤", url: SHARE_URL };
+    if (navigator.share) { try { await navigator.share(data); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+    try { await navigator.clipboard.writeText(SHARE_URL); toast("🔗 Link copied. Paste it anywhere to share!"); }
+    catch { window.prompt("Copy this link to share:", SHARE_URL); }
+  };
 
   // ---------- keyboard ----------
   document.addEventListener("keydown", e => {
