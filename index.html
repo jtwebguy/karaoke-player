@@ -1055,7 +1055,8 @@
       { title: "Straightforward Solari Sling Bag", img: "https://img.lazcdn.com/g/ff/kf/S72facd2e51404fb597957b2e48f71a56M.png_720x720q80.png_.webp", url: "https://s.lazada.com.ph/s.0odb29?t=p-i53c2Rb-sYcrhQr" }
     ]
   ];
-  const AFFILIATES = AFFILIATE_SETS[Math.floor(Math.random() * AFFILIATE_SETS.length)];
+  let affSet = Math.floor(Math.random() * AFFILIATE_SETS.length);
+  let AFFILIATES = AFFILIATE_SETS[affSet];
   let affI = Math.floor(Math.random() * AFFILIATES.length), affTimer = null;
   function showAff(i, instant){
     affI = (i + AFFILIATES.length) % AFFILIATES.length;
@@ -1070,12 +1071,22 @@
     [...$("affDots").children].forEach((b, k) => b.classList.toggle("on", k === affI));
   }
   function restartAff(){ clearInterval(affTimer); affTimer = setInterval(() => { if (!document.hidden) showAff(affI + 1); }, 6000); }
-  $("affDots").innerHTML = AFFILIATES.map((_, k) => `<button aria-label="Show item ${k + 1}"></button>`).join("");
+  function buildAffDots(){ $("affDots").innerHTML = AFFILIATES.map((_, k) => `<button aria-label="Show item ${k + 1}"></button>`).join(""); }
+  buildAffDots();
   $("affDots").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; showAff([...$("affDots").children].indexOf(b)); restartAff(); });
   $("affCard").addEventListener("mouseenter", () => clearInterval(affTimer));
   $("affCard").addEventListener("mouseleave", restartAff);
   showAff(affI, true); restartAff();
-  setTimeout(() => AFFILIATES.forEach(a => { const im = new Image(); im.referrerPolicy = "no-referrer"; im.src = a.img; }), 2000);
+  const preloadSet = i => AFFILIATE_SETS[i % AFFILIATE_SETS.length].forEach(a => { const im = new Image(); im.referrerPolicy = "no-referrer"; im.src = a.img; });
+  setTimeout(() => { preloadSet(affSet); preloadSet(affSet + 1); }, 2000);
+  // Every 10 minutes, move on to the next set of products (and preload the one after it)
+  setInterval(() => {
+    if (AFFILIATE_SETS.length < 2) return;
+    affSet = (affSet + 1) % AFFILIATE_SETS.length;
+    AFFILIATES = AFFILIATE_SETS[affSet];
+    buildAffDots(); showAff(0); restartAff();
+    setTimeout(() => preloadSet(affSet + 1), 5000);
+  }, 10 * 60 * 1000);
 
   // ---------- share the app ----------
   const SHARE_URL = "https://karyokee.netlify.app/";
